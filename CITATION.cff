@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: If you use this code, please cite it as below.
-title: "mesh-skeleton: connected skeleton graphs of 3D meshes"
+title: Curve Skeletons by Voxel Thinning
 type: software
 authors:
   - family-names: Esposito
@@ -9,12 +9,12 @@ version: 2.1.1
 date-released: 2026-12-23
 license: Apache-2.0
 doi: 10.5281/zenodo.25584369
-repository-code: https://github.com/iamsalvatore/mesh-skeleton
+repository-code: https://github.com/iamsalvatore/curve-skeleton-thinning
 abstract: >-
-  Extracts a connected skeleton graph from a triangle mesh, with or without holes, by filling it on
+  Extracts a connected curve skeleton from a triangle mesh, with or without holes, by filling it on
   a voxel grid and thinning the solid without changing its topology.
 keywords:
-  - skeleton
+  - curve skeleton
   - centerline
   - medial axis
   - triangle mesh

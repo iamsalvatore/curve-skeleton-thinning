@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Change the title of the citation and the documentation. The DOI is the same.
+- Rename the GitHub repository to `curve-skeleton-thinning`. The Python package keeps its name.
+
 ## 2.1.1 (23 December 2026)
 
 This version corrects two errors in 2.0.0 and 2.1.0. Please extract your skeletons again if you used
