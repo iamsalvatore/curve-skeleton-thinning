@@ -18,6 +18,7 @@ from shapes import (
     tilted,
     torus,
     with_holes,
+    with_round_holes,
 )
 
 
@@ -89,6 +90,11 @@ def test_cross_has_four_tips_and_its_branches_cover_every_edge_once():
     assert np.ptp(skeleton.points[skeleton.main_path][:, 2]) > 2.7
     edges = [tuple(sorted(edge)) for path in skeleton.branches for edge in zip(path, path[1:])]
     assert len(edges) == len(set(edges)) == skeleton.graph.number_of_edges()
+
+
+def test_holes_add_no_branches():
+    skeleton = extract(with_round_holes(tilted(capsule()), 6, 0.1), 128)
+    assert (len(skeleton.endpoints), len(skeleton.junctions)) == (2, 0)
 
 
 def test_radius_ignores_faces_inside_the_solid():

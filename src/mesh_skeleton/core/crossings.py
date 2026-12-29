@@ -48,14 +48,14 @@ class LineCrossings:
         return cls(axis, np.concatenate(points), np.concatenate(directions))
 
     @property
-    def _voxels_behind(self) -> tuple[np.ndarray, ...]:
+    def voxels_behind(self) -> tuple[np.ndarray, ...]:
         """Index of the first voxel centre behind each crossing."""
         return tuple(np.ceil(self.points).astype(np.int64).T)
 
     def vote(self, shape: tuple[int, int, int], oriented: bool) -> np.ndarray:
         """+1 for voxels inside, -1 for voxels outside, 0 on lines that pass through a hole."""
         depth = np.zeros(shape, dtype=np.int16)
-        np.add.at(depth, self._voxels_behind, self.directions if oriented else np.int16(1))
+        np.add.at(depth, self.voxels_behind, self.directions if oriented else np.int16(1))
         np.cumsum(depth, axis=self.axis, dtype=np.int16, out=depth)
         if not oriented:
             depth %= 2
@@ -64,7 +64,7 @@ class LineCrossings:
 
     def on_boundary(self, inside: np.ndarray) -> np.ndarray:
         """The crossings between an inner and an empty voxel, without those inside overlaps."""
-        behind = self._voxels_behind
+        behind = self.voxels_behind
         before = tuple(index - (i == self.axis) for i, index in enumerate(behind))
         return self.points[inside[behind] != inside[before]]
 

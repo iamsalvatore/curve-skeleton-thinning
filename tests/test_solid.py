@@ -9,7 +9,7 @@ import trimesh
 from mesh_skeleton import Voxelizer
 from mesh_skeleton.core.crossings import LineCrossings
 from mesh_skeleton.core.grid import VoxelGrid
-from shapes import TILT, capsule, tilted, torus, with_holes
+from shapes import TILT, capsule, cross, tilted, torus, with_holes, with_round_holes
 
 
 def _fill(mesh, grid):
@@ -91,6 +91,13 @@ def test_holes_change_few_voxels(every):
     grid = VoxelGrid.around(mesh, 64)
     closed, open_ = _fill(mesh, grid).inside, _fill(with_holes(mesh, every), grid).inside
     assert (closed != open_).sum() < 0.02 * closed.sum()
+
+
+def test_holes_in_overlapping_parts_change_few_voxels():
+    mesh = tilted(cross())
+    grid = VoxelGrid.around(mesh, 128)
+    closed, open_ = _fill(mesh, grid).inside, _fill(with_round_holes(mesh, 6, 0.05), grid).inside
+    assert (closed != open_).sum() < 0.003 * closed.sum()
 
 
 def test_radius_is_the_distance_to_the_surface():

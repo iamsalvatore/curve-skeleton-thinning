@@ -55,6 +55,18 @@ def with_holes(mesh: trimesh.Trimesh, every: int) -> trimesh.Trimesh:
     return mesh
 
 
+def with_round_holes(mesh: trimesh.Trimesh, n_holes: int, radius: float) -> trimesh.Trimesh:
+    """Copy of the mesh with round holes at random places."""
+    while len(mesh.faces) < 50_000:
+        mesh = mesh.subdivide()
+    centres = mesh.triangles_center
+    share = mesh.area_faces / mesh.area
+    middles = np.random.default_rng(1).choice(len(centres), n_holes, replace=False, p=share)
+    distance = np.linalg.norm(centres[:, None] - centres[middles], axis=2).min(axis=1)
+    mesh.update_faces(distance > radius)
+    return mesh
+
+
 def extract(
     mesh: trimesh.Trimesh,
     resolution: int = 64,

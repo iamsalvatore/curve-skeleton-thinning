@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fill the solid correctly beside holes. A voxel was left empty if all three grid lines through it pass
+  through holes, and the dent could add short false branches to the skeleton. Such voxels now follow
+  their neighbours. Skeletons of closed meshes do not change.
 - Change the title of the citation and the documentation. The DOI is the same.
 - Rename the GitHub repository to `curve-skeleton-thinning`. The Python package keeps its name.
 

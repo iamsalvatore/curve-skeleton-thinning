@@ -18,6 +18,7 @@ from ..config import VoxelConfig
 from .crossings import LineCrossings
 from .depth import depth_of
 from .grid import VoxelGrid
+from .voting import decide
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ class Voxelizer:
     We follow grid lines through the mesh and count how often each line enters and leaves it. One
     direction is enough for a closed mesh. If the mesh has holes, a line through a hole does not
     leave as often as it enters. We ignore such lines and let the lines along the three axes vote.
+    Voxels without a clear vote follow their neighbours.
     """
 
     def __init__(self, config: VoxelConfig = VoxelConfig()) -> None:
@@ -76,7 +78,7 @@ class Voxelizer:
         votes = np.zeros(grid.shape, dtype=np.int8)
         for along_axis in crossings[:1] if closed else crossings:
             votes += along_axis.vote(grid.shape, mesh.is_winding_consistent)
-        inside = self._close_gaps(votes > 0)
+        inside = self._close_gaps(votes > 0 if closed else decide(votes, crossings))
         if not closed:
             inside = binary_fill_holes(inside)
         surface = np.concatenate([along_axis.on_boundary(inside) for along_axis in crossings])
