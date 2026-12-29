@@ -2,22 +2,20 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
-from functools import cached_property
+from functools import cached_property, partial
 
 import numpy as np
 import trimesh
-from scipy.ndimage import (
-    binary_closing,
-    generate_binary_structure,
-    label,
-)
+from scipy.ndimage import binary_closing, generate_binary_structure, label
 from scipy.spatial import cKDTree
 
 from ..config import VoxelConfig
 from .crossings import LineCrossings
 from .depth import depth_of
 from .grid import VoxelGrid
+from .parallel import n_cores
 from .voting import decide
 
 
@@ -40,7 +38,7 @@ class Solid:
 
     def radius(self, points: np.ndarray) -> np.ndarray:
         """Distance from points to the surface."""
-        return self._surface_tree.query(points)[0]
+        return self._surface_tree.query(points, workers=n_cores())[0]
 
     def contains(self, points: np.ndarray) -> np.ndarray:
         """Whether the voxels around points belong to the solid."""
@@ -76,11 +74,12 @@ class Voxelizer:
             raise ValueError("The mesh has no faces.")
         grid = grid or VoxelGrid.around(mesh, self._config.resolution)
         vertices = grid.to_indices(mesh.vertices)
-        crossings = [LineCrossings.find(vertices, mesh.faces, axis) for axis in range(3)]
-        closed = mesh.is_watertight
-        votes = np.zeros(grid.shape, dtype=np.int8)
-        for along_axis in crossings[:1] if closed else crossings:
-            votes += along_axis.vote(grid.shape, mesh.is_winding_consistent)
+        closed, oriented = mesh.is_watertight, mesh.is_winding_consistent
+        with ThreadPoolExecutor(min(3, n_cores())) as pool:
+            find = partial(LineCrossings.find, vertices, mesh.faces)
+            crossings = list(pool.map(find, range(3)))
+            voters = crossings[:1] if closed else crossings
+            votes = sum(pool.map(lambda lines: lines.vote(grid.shape, oriented), voters))
         inside = self._close_gaps(votes > 0 if closed else decide(votes, crossings))
         if not self._config.keep_cavities:
             inside = _without_cavities(inside)

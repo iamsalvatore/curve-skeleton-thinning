@@ -3,27 +3,37 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from itertools import product
 
 import numpy as np
+from numba import njit
 
-# The 26 neighbours of a voxel. A set of neighbours is stored as the bits of one integer.
-NEIGHBOURS = np.array([offset for offset in product((-1, 0, 1), repeat=3) if any(offset)])
+from .parallel import n_cores, share
+
 DEPTH_STEP = 0.5
+
+# A voxel is solid, and it must be tested again whenever one of its neighbours was removed.
+_SOLID, _UNTESTED = 1, 2
+# Handing fewer voxels than this to a thread takes longer than testing them.
+_SMALLEST_SHARE = 2000
+
+# The cube of 27 voxels around a voxel is stored as the bits of one integer, in the order of _CUBE.
+_CUBE = np.array(list(product((-1, 0, 1), repeat=3)))
+_BIT_STEPS = (9, 3, 1)  # from a voxel of the cube to the next one along each axis
 
 LayerObserver = Callable[[np.ndarray], None]
 
 
-def _bits(selected: np.ndarray) -> np.ndarray:
-    """Pack ``(..., 26)`` booleans into integers."""
-    return (selected * (np.uint32(1) << np.arange(26, dtype=np.uint32))).sum(-1, dtype=np.uint32)
+def _bits(selected: np.ndarray) -> int:
+    return sum(1 << int(i) for i in np.flatnonzero(selected))
 
 
-_STEPS = np.abs(NEIGHBOURS[:, None] - NEIGHBOURS[None])
-_FACES = _bits(np.abs(NEIGHBOURS).sum(axis=1) == 1)
-_FACES_AND_EDGES = _bits(np.abs(NEIGHBOURS).sum(axis=1) <= 2)
-_TOUCHING = _bits(_STEPS.max(axis=2) == 1)
-_SHARING_FACE = _bits(_STEPS.sum(axis=2) == 1)
+_DISTANCE = np.abs(_CUBE).sum(axis=1)
+_FACES = _bits(_DISTANCE == 1)
+_FACES_AND_EDGES = _bits((_DISTANCE == 1) | (_DISTANCE == 2))
+_HAS_NEXT = tuple(_bits(_CUBE[:, axis] < 1) for axis in range(3))
+_HAS_PREVIOUS = tuple(_bits(_CUBE[:, axis] > -1) for axis in range(3))
 
 
 def thin(solid: np.ndarray, depth: np.ndarray, observer: LayerObserver | None = None) -> np.ndarray:
@@ -35,67 +45,108 @@ def thin(solid: np.ndarray, depth: np.ndarray, observer: LayerObserver | None = 
     ``depth`` is the distance of every voxel from the outside, in voxels. ``observer`` is called with
     the remaining voxels after every layer. Returns the indices ``(N, 3)`` of the voxels that are left.
     """
-    solid = np.ascontiguousarray(solid)  # neighbours are found by their position in memory
-    present = solid.ravel().copy()
-    steps = NEIGHBOURS @ (np.array(solid.strides) // solid.itemsize)
-    voxels = np.flatnonzero(present)
+    state = np.where(solid, np.uint8(_SOLID | _UNTESTED), np.uint8(0)).ravel()
+    steps = _CUBE @ np.array([solid.shape[1] * solid.shape[2], solid.shape[2], 1])
+    layers = np.ceil(np.ravel(depth) / DEPTH_STEP).astype(np.int32)
+    voxels, starts = _sort(state, layers, solid.shape, int(layers.max(initial=0)) + 1)
+
     # Voxels of the same parity class never touch, so they can be removed at the same time.
-    parity = sum((axis % 2) << i for i, axis in enumerate(np.unravel_index(voxels, solid.shape)))
-    layer = np.ceil(depth.ravel()[voxels] / DEPTH_STEP).astype(np.int64)
-    order = np.argsort(layer, kind="stable")
-    voxels, parity, layer = voxels[order], parity[order], layer[order]
-
-    known = np.zeros(2 ** len(NEIGHBOURS), dtype=np.uint8)
-    exposed, exposed_parity = voxels[:0], parity[:0]
-    for new in np.split(np.arange(len(voxels)), np.flatnonzero(np.diff(layer)) + 1):
-        exposed = np.concatenate([exposed, voxels[new]])
-        exposed_parity = np.concatenate([exposed_parity, parity[new]])
-        removed = True
-        while removed:
-            for value in range(8):
-                group = exposed[exposed_parity == value]
-                group = group[_look_up(known, _bits(present[group[:, None] + steps]))]
-                present[group] = False
-            left = present[exposed]
-            removed = not left.all()
-            exposed, exposed_parity = exposed[left], exposed_parity[left]
-        if observer:
-            observer(present.reshape(solid.shape).copy())
-    return np.stack(np.unravel_index(np.sort(exposed), solid.shape), axis=1)
+    exposed = [voxels[:0]] * 8
+    with ThreadPoolExecutor(n_cores()) as pool:
+        for layer in np.flatnonzero(np.diff(starts[::8])):
+            for parity in range(8):
+                new = voxels[slice(*starts[8 * layer + parity :][:2])]
+                exposed[parity] = np.concatenate([exposed[parity], new])
+            removed = True
+            while removed:
+                removed = False
+                for parity, group in enumerate(exposed):
+                    if sum(share(pool, _remove, len(group), _SMALLEST_SHARE, state, steps, group)):
+                        exposed[parity] = group[state[group] != 0]
+                        removed = True
+            if observer:
+                observer(state.reshape(solid.shape) != 0)
+    left = np.sort(np.concatenate(exposed))
+    return np.stack(np.unravel_index(left, solid.shape), axis=1)
 
 
-def _look_up(known: np.ndarray, neighbours: np.ndarray) -> np.ndarray:
-    """``_is_removable``, computed once per arrangement of neighbours.
+@njit(nogil=True, cache=True)
+def _sort(state, layers, shape, n_layers):
+    """Sort the solid voxels by layer and parity class.
 
-    ``known`` holds 0 for an arrangement not met before, 1 if the voxel must stay and 2 if not.
+    Returns their positions in memory and where each of the ``8 * n_layers`` groups starts.
     """
-    new = np.unique(neighbours[known[neighbours] == 0])
-    if len(new):
-        known[new] = 1 + _is_removable(new)
-    return known[neighbours] == 2
+    starts = np.zeros(8 * n_layers + 1, dtype=np.int64)
+    for counting in (True, False):
+        if not counting:
+            starts = np.cumsum(starts)
+            voxels, free = np.empty(starts[-1], dtype=np.int64), starts.copy()
+        voxel = 0
+        for x in range(shape[0]):
+            for y in range(shape[1]):
+                for z in range(shape[2]):
+                    if state[voxel]:
+                        group = 8 * layers[voxel] + (x % 2 + 2 * (y % 2) + 4 * (z % 2))
+                        if counting:
+                            starts[group + 1] += 1
+                        else:
+                            voxels[free[group]] = voxel
+                            free[group] += 1
+                    voxel += 1
+    return voxels, starts
 
 
-def _is_removable(solid: np.ndarray) -> np.ndarray:
-    """Whether voxels with these solid neighbours can go without changing the topology."""
-    several = (solid & (solid - np.uint32(1))) != 0  # at least two, so the voxel is not a tip
-    one_piece = _flood(_lowest(solid), solid, _TOUCHING) == solid
+@njit(nogil=True, cache=True)
+def _remove(state, steps, group, start, stop):
+    """Remove the voxels of a group that can go, and return their number."""
+    n_removed = 0
+    for voxel in group[start:stop]:
+        if not state[voxel] & _UNTESTED:
+            continue
+        neighbours = 0
+        for i in range(27):
+            if i != 13 and state[voxel + steps[i]]:
+                neighbours |= 1 << i
+        if not _is_removable(neighbours):
+            state[voxel] = _SOLID
+            continue
+        state[voxel] = 0
+        n_removed += 1
+        for step in steps:
+            if state[voxel + step]:
+                state[voxel + step] = _SOLID | _UNTESTED
+    return n_removed
+
+
+@njit(nogil=True, cache=True)
+def _is_removable(solid):
+    """Whether a voxel with these solid neighbours can go without changing the topology."""
+    if solid & (solid - 1) == 0:  # fewer than two neighbours, so the voxel is the tip of a curve
+        return False
     empty = ~solid & _FACES_AND_EDGES
     open_faces = empty & _FACES
-    one_outside = _flood(_lowest(open_faces), empty, _SHARING_FACE) & _FACES == open_faces
-    return several & one_piece & (open_faces != 0) & one_outside
-
-
-def _lowest(bits: np.ndarray) -> np.ndarray:
-    return bits & (~bits + np.uint32(1))
-
-
-def _flood(reached: np.ndarray, allowed: np.ndarray, adjacent: np.ndarray) -> np.ndarray:
-    """Grow each set of neighbours through adjacent ones, within the allowed set."""
-    while True:
-        grown = reached.copy()
-        for i, near in enumerate(adjacent):
-            grown |= np.where(reached >> np.uint32(i) & np.uint32(1), near, np.uint32(0))
-        grown &= allowed
-        if np.array_equal(grown, reached):
-            return reached
+    if open_faces == 0:
+        return False
+    # All solid neighbours must touch each other, and all open faces must be joined outside.
+    reached, grown = 0, solid & -solid
+    while grown != reached:
         reached = grown
+        for axis in range(3):
+            grown |= _beside(grown, axis)
+        grown &= solid
+    if reached != solid:
+        return False
+    reached, grown = 0, open_faces & -open_faces
+    while grown != reached:
+        reached = grown
+        for axis in range(3):
+            grown |= _beside(reached, axis)
+        grown &= empty
+    return reached & _FACES == open_faces
+
+
+@njit(nogil=True, cache=True)
+def _beside(cube, axis):
+    """The voxels of the cube before and after the given ones along an axis."""
+    step = _BIT_STEPS[axis]
+    return (cube & _HAS_NEXT[axis]) << step | (cube & _HAS_PREVIOUS[axis]) >> step

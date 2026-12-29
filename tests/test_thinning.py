@@ -7,6 +7,7 @@ import pytest
 from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 from skimage.measure import euler_number
 
+from mesh_skeleton.core import thinning
 from mesh_skeleton.core.thinning import thin
 
 ALL_NEIGHBOURS = np.ones((3, 3, 3))
@@ -51,3 +52,27 @@ def test_no_arm_is_lost(width):
     voxels = np.argwhere(_thinned(solid))
     assert (voxels.min(axis=0) <= 2 + width).all()
     assert (voxels.max(axis=0) >= 57 - width).all()
+
+
+def test_sharing_the_work_does_not_matter(monkeypatch):
+    noise = np.random.default_rng(0).normal(size=(60, 60, 60))
+    solid = np.pad(gaussian_filter(noise, 3) > 0, 1)
+    expected = _thinned(solid)
+    monkeypatch.setattr(thinning, "_SMALLEST_SHARE", 5)
+    np.testing.assert_array_equal(_thinned(solid), expected)
+
+
+def test_voxel_goes_only_if_no_piece_hole_or_cavity_changes():
+    """Compare the test of a voxel with a count of the pieces before and after."""
+    filling = np.linspace(0.05, 0.95, 300)[:, None, None, None]
+    for cube in np.random.default_rng(0).random((300, 3, 3, 3)) < filling:
+        solid = np.pad(cube, 1)
+        solid[2, 2, 2] = True
+        without = solid.copy()
+        without[2, 2, 2] = False
+        code = sum(1 << i for i in np.flatnonzero(cube) if i != 13)
+        same = euler_number(solid, 3) == euler_number(without, 3) and all(
+            label(a, structure)[1] == label(b, structure)[1]
+            for a, b, structure in ((solid, without, ALL_NEIGHBOURS), (~solid, ~without, None))
+        )
+        assert thinning._is_removable(code) == (same and without.sum() > 1)

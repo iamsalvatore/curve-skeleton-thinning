@@ -121,8 +121,9 @@ with_loops = SkeletonPipeline(keep_loops).build_skeleton(solid, voxels)
 ![Input mesh, skeleton coloured by radius, and skeleton graph of the tree](https://raw.githubusercontent.com/iamsalvatore/curve-skeleton-thinning/main/docs/images/overview.png)
 
 The skeleton of the tree is one connected piece with 76 endpoints and lies entirely inside the mesh. On
-four processor cores the extraction takes 1.2 seconds and 0.3 GB of memory. At a resolution of 512 it
-takes 4 seconds and 1 GB.
+four processor cores the extraction takes 0.5 seconds and 0.6 GB of memory. At a resolution of 512 it
+takes 2.3 seconds and 1.6 GB. The first extraction after the installation takes 2 seconds longer, because
+[Numba](https://numba.pydata.org) then compiles the loops over the voxels.
 
 ![Extracted nodes on a sphere, a capsule, a capsule with holes and a torus](https://raw.githubusercontent.com/iamsalvatore/curve-skeleton-thinning/main/docs/images/known_shapes.png)
 

@@ -9,7 +9,10 @@
   and each of them added false branches. The example tree now has 79 endpoints at a resolution of 512
   and the same skeleton as before at 256. For solids that are hollow on purpose, use the new option
   `--keep_cavities`.
-- Fill meshes with holes faster at high resolutions.
+- Extract skeletons two to nine times faster, with the same result. The distances and the thinning are
+  now compiled with Numba, a new dependency, and all steps on voxels use several processor cores. A
+  sphere at a resolution of 512 takes 6 seconds on eight cores instead of 51, and 3.3 GB of memory
+  instead of 9. Thin shapes such as the example tree need more memory than before, 1.6 GB instead of 1.1.
 - Change the title of the citation and the documentation. The DOI is the same.
 - Rename the GitHub repository to `curve-skeleton-thinning`. The Python package keeps its name.
 

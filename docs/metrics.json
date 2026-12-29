@@ -2,7 +2,7 @@
   "resolution": 256,
   "tree": {
     "faces": 14000,
-    "seconds": 1.2,
+    "seconds": 0.7,
     "nodes": 3645,
     "pieces": 1,
     "endpoints": 76,
@@ -64,10 +64,10 @@
     ]
   },
   "capsule with holes": {
-    "axis_error_mean": 0.28363659738283653,
-    "axis_error_p95": 0.5608999105572667,
+    "axis_error_mean": 0.28402271981603305,
+    "axis_error_p95": 0.5608861279329608,
     "coverage_gap": 3.4475984177552514,
-    "radius_error_mean": 0.14881767102166973,
+    "radius_error_mean": 0.14882959114959413,
     "pieces": [
       1,
       1,
