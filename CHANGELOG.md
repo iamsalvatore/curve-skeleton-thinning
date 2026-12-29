@@ -1,19 +1,24 @@
 # Changelog
 
-## Unreleased
+## 2.2.0 (29 December 2026)
 
-- Fill the solid correctly beside holes. A voxel was left empty if all three grid lines through it pass
-  through holes, and the dent could add short false branches to the skeleton. Such voxels now follow
-  their neighbours.
-- Fill cavities in closed meshes too. Where a mesh cuts through itself, single voxels could stay empty,
-  and each of them added false branches. The example tree now has 79 endpoints at a resolution of 512
-  and the same skeleton as before at 256. For solids that are hollow on purpose, use the new option
-  `--keep_cavities`.
-- Extract skeletons two to nine times faster, with the same result. The distances and the thinning are
-  now compiled with Numba, a new dependency, and all steps on voxels use several processor cores. A
-  sphere at a resolution of 512 takes 6 seconds on eight cores instead of 51, and 3.3 GB of memory
-  instead of 9. Thin shapes such as the example tree need more memory than before, 1.6 GB instead of 1.1.
-- Change the title of the citation and the documentation. The DOI is the same.
+This version corrects two causes of false branches. Please extract your skeletons again if your mesh
+
+- has holes, or
+- is closed but intersects itself, as the example tree does at a resolution of 512.
+
+Changes:
+
+- Fill the solid correctly beside holes. The solid could have a dent there, which added short false
+  branches.
+- Fill cavities in closed meshes. Single voxels inside the solid could stay empty, and each added false
+  branches. The example tree has 79 endpoints at a resolution of 512, where 2.1.1 found 86. At 256 its
+  skeleton is the same as before.
+- Add the option `--keep_cavities` for solids that are meant to be hollow.
+- Extract skeletons on all processor cores. At a resolution of 512 on eight cores, the example tree takes
+  2.1 seconds instead of 4.4 and a sphere 5.8 seconds instead of 51.
+- Require [Numba](https://numba.pydata.org), which compiles the slow steps. The first extraction takes
+  about 2 seconds longer. The example tree needs 1.6 GB of memory at a resolution of 512 instead of 1.1 GB.
 - Rename the GitHub repository to `curve-skeleton-thinning`. The Python package keeps its name.
 
 ## 2.1.1 (23 December 2026)
@@ -23,7 +28,7 @@ This version corrects two errors in 2.0.0 and 2.1.0. Please extract your skeleto
 - `--closing_iterations` with any value above 0,
 - `--keep_loops` or `--no_simplify`,
 - any settings at a high resolution. The example tree has the same skeleton as before at a resolution of
-  256, but 86 endpoints at 512, where 2.1.0 found 81. Correction: 7 of the 86 are false, see above.
+  256, but 86 endpoints at 512, where 2.1.0 found 81. Correction: 7 of the 86 are false, see 2.2.0.
 
 Changes:
 

@@ -5,8 +5,9 @@ type: software
 authors:
   - family-names: Esposito
     given-names: Salvatore
-version: 2.1.1
-date-released: 2026-12-23
+    orcid: https://orcid.org/0000-0003-0645-5252
+version: 2.2.0
+date-released: 2026-12-29
 license: Apache-2.0
 doi: 10.5281/zenodo.25584369
 repository-code: https://github.com/iamsalvatore/curve-skeleton-thinning
