@@ -11,13 +11,15 @@ class VoxelConfig:
 
     ``resolution`` is the number of voxels along the longest side. ``closing_iterations`` closes gaps
     up to about twice that many voxels wide. ``clip_base`` is the fraction of the height to cut off
-    at the bottom, along the axis ``up`` or, without one, the longest side.
+    at the bottom, along the axis ``up`` or, without one, the longest side. ``keep_cavities`` leaves
+    enclosed empty spaces open, for solids that are hollow on purpose.
     """
 
     resolution: int = 256
     closing_iterations: int = 0
     clip_base: float = 0.0
     up: str | None = None
+    keep_cavities: bool = False
 
     def __post_init__(self) -> None:
         if self.resolution < 1 or self.closing_iterations < 0:

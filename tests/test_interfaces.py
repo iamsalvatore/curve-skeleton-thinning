@@ -27,7 +27,7 @@ def test_saved_files_hold_the_whole_graph(tmp_path):
 def test_command_writes_the_skeleton(tmp_path):
     capsule().export(tmp_path / "capsule.stl")
     command = [sys.executable, "-m", "mesh_skeleton", str(tmp_path / "capsule.stl")]
-    options = ["-r", "48", "--no_viz", "-o", str(tmp_path / "out.ply")]
+    options = ["-r", "48", "--no_viz", "--keep_cavities", "-o", str(tmp_path / "out.ply")]
     result = subprocess.run(command + options, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "out.ply").exists() and (tmp_path / "out_graph.json").exists()

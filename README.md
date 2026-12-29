@@ -30,7 +30,8 @@ mesh, which takes minutes on a GPU, whereas this package takes seconds on a proc
 **1. Voxel solid.** We follow grid lines through the mesh. A count rises by 1 where a line enters the
 mesh and falls by 1 where it leaves, and voxels with a count other than 0 lie inside. If the mesh has a
 hole, the count of a line through the hole does not return to 0. We ignore such lines and let the lines
-along the three axes vote.
+along the three axes vote. A voxel without a clear vote follows its neighbours. Enclosed empty spaces are
+filled.
 
 **2. Thinning.** We remove voxels layer by layer, from the outside inwards. A voxel is removed only if the
 number of pieces, holes and cavities stays the same and the voxel is not the tip of a curve. The solid
@@ -74,6 +75,7 @@ Blender and MeshLab.
 |---|---|---|
 | `-r`, `--resolution` | `256` | voxels along the longest side |
 | `--keep_loops` | off | keep loops, for shapes that have real ones, such as vessels |
+| `--keep_cavities` | off | keep enclosed empty spaces, for solids that are hollow on purpose |
 | `--closing_iterations` | `0` | raise this to close gaps in the solid |
 | `--clip_base` | `0` | fraction of the height to cut off at the bottom, such as a ground slab |
 | `--up` | see `--help` | vertical axis, `x`, `y` or `z` |

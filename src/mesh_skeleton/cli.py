@@ -26,6 +26,9 @@ def main() -> None:
     )
     parser.add_argument("--keep_loops", action="store_true", help="do not break loops")
     parser.add_argument(
+        "--keep_cavities", action="store_true", help="do not fill enclosed empty spaces"
+    )
+    parser.add_argument(
         "--no_simplify", action="store_true", help="keep loops, spurs and voxel steps"
     )
     parser.add_argument(
@@ -37,7 +40,11 @@ def main() -> None:
     mesh = trimesh.load(arguments.mesh, force="mesh")
     config = PipelineConfig(
         VoxelConfig(
-            arguments.resolution, arguments.closing_iterations, arguments.clip_base, arguments.up
+            arguments.resolution,
+            arguments.closing_iterations,
+            arguments.clip_base,
+            arguments.up,
+            arguments.keep_cavities,
         ),
         CleaningConfig(simplify=not arguments.no_simplify, keep_loops=arguments.keep_loops),
     )

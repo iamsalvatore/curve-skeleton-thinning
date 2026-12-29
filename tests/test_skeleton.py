@@ -97,6 +97,13 @@ def test_holes_add_no_branches():
     assert (len(skeleton.endpoints), len(skeleton.junctions)) == (2, 0)
 
 
+def test_tiny_cavity_adds_no_branches():
+    speck = trimesh.creation.box([0.06, 0.06, 0.06])
+    speck.invert()
+    skeleton = extract(trimesh.util.concatenate([capsule(), moved(speck, [0.1, 0, 0.3])]))
+    assert (len(skeleton.endpoints), len(skeleton.junctions)) == (2, 0)
+
+
 def test_radius_ignores_faces_inside_the_solid():
     skeleton = extract(cross(), 128)
     centre = np.linalg.norm(skeleton.points, axis=1).argmin()

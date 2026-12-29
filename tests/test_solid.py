@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import trimesh
 
-from mesh_skeleton import Voxelizer
+from mesh_skeleton import VoxelConfig, Voxelizer
 from mesh_skeleton.core.crossings import LineCrossings
 from mesh_skeleton.core.grid import VoxelGrid
 from shapes import TILT, capsule, cross, tilted, torus, with_holes, with_round_holes
@@ -98,6 +98,17 @@ def test_holes_in_overlapping_parts_change_few_voxels():
     grid = VoxelGrid.around(mesh, 128)
     closed, open_ = _fill(mesh, grid).inside, _fill(with_round_holes(mesh, 6, 0.05), grid).inside
     assert (closed != open_).sum() < 0.003 * closed.sum()
+
+
+def test_cavities_are_filled_unless_they_are_kept():
+    outer, inner = trimesh.creation.icosphere(4, 1.0), trimesh.creation.icosphere(4, 0.5)
+    inner.invert()
+    hollow = trimesh.util.concatenate([outer, inner])
+    grid = VoxelGrid.around(outer, 40)
+    full = _fill(outer, grid).inside
+    np.testing.assert_array_equal(_fill(hollow, grid).inside, full)
+    kept = Voxelizer(VoxelConfig(keep_cavities=True)).fill(hollow, grid).inside
+    assert kept.sum() * grid.size**3 == pytest.approx(hollow.volume, rel=0.03)
 
 
 def test_radius_is_the_distance_to_the_surface():

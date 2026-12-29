@@ -9,8 +9,8 @@ import numpy as np
 import trimesh
 from scipy.ndimage import (
     binary_closing,
-    binary_fill_holes,
     generate_binary_structure,
+    label,
 )
 from scipy.spatial import cKDTree
 
@@ -62,6 +62,9 @@ class Voxelizer:
     direction is enough for a closed mesh. If the mesh has holes, a line through a hole does not
     leave as often as it enters. We ignore such lines and let the lines along the three axes vote.
     Voxels without a clear vote follow their neighbours.
+
+    Cavities are filled by default, since a mesh that cuts through itself can leave single voxels
+    empty. The skeleton would have to go around each of them.
     """
 
     def __init__(self, config: VoxelConfig = VoxelConfig()) -> None:
@@ -79,8 +82,8 @@ class Voxelizer:
         for along_axis in crossings[:1] if closed else crossings:
             votes += along_axis.vote(grid.shape, mesh.is_winding_consistent)
         inside = self._close_gaps(votes > 0 if closed else decide(votes, crossings))
-        if not closed:
-            inside = binary_fill_holes(inside)
+        if not self._config.keep_cavities:
+            inside = _without_cavities(inside)
         surface = np.concatenate([along_axis.on_boundary(inside) for along_axis in crossings])
         solid = Solid(grid, inside, grid.to_world(surface))
         if self._config.clip_base > 0:
@@ -97,3 +100,9 @@ class Voxelizer:
         structure = generate_binary_structure(3, 2)
         closed = binary_closing(np.pad(inside, margin), structure, iterations)
         return closed[(slice(margin, -margin),) * 3]
+
+
+def _without_cavities(inside: np.ndarray) -> np.ndarray:
+    """The solid with all empty voxels filled that are cut off from the corner of the grid."""
+    empty, _ = label(~inside)
+    return empty != empty[0, 0, 0]

@@ -4,7 +4,12 @@
 
 - Fill the solid correctly beside holes. A voxel was left empty if all three grid lines through it pass
   through holes, and the dent could add short false branches to the skeleton. Such voxels now follow
-  their neighbours. Skeletons of closed meshes do not change.
+  their neighbours.
+- Fill cavities in closed meshes too. Where a mesh cuts through itself, single voxels could stay empty,
+  and each of them added false branches. The example tree now has 79 endpoints at a resolution of 512
+  and the same skeleton as before at 256. For solids that are hollow on purpose, use the new option
+  `--keep_cavities`.
+- Fill meshes with holes faster at high resolutions.
 - Change the title of the citation and the documentation. The DOI is the same.
 - Rename the GitHub repository to `curve-skeleton-thinning`. The Python package keeps its name.
 
@@ -15,7 +20,7 @@ This version corrects two errors in 2.0.0 and 2.1.0. Please extract your skeleto
 - `--closing_iterations` with any value above 0,
 - `--keep_loops` or `--no_simplify`,
 - any settings at a high resolution. The example tree has the same skeleton as before at a resolution of
-  256, but 86 endpoints at 512, where 2.1.0 found 81.
+  256, but 86 endpoints at 512, where 2.1.0 found 81. Correction: 7 of the 86 are false, see above.
 
 Changes:
 
